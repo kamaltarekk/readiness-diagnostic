@@ -4,7 +4,7 @@ A **100% client-side** rebuild of the assessment, designed to deploy to Netlify
 with no server, no database, and no build step. Same content, scoring, theme and
 multi-user flow as the Flask version — everything runs in the browser.
 
-**Live:** https://investor-readiness-mapping.netlify.app
+**Live:** https://readiness-diagnostic.netlify.app
 
 ---
 
@@ -97,6 +97,19 @@ Default "Yellow = critical": yellow questions weigh 2×, supporting 1×. Status
 Yes/Partial/No = 1 / 0.5 / 0. To swap in a different schema, edit the constants
 at the top of `assets/js/scoring.js` (`STATUS_VALUES`, `CRITICAL_WEIGHT`,
 `SUPPORTING_WEIGHT`) — the same single-edit change as the Flask version.
+
+## Investor-page password gate
+
+`investor.html` is protected by a lightweight password gate (`assets/js/gate.js`).
+The password is stored only as a SHA-256 hash; auth is remembered per browser tab.
+
+**This is a deterrent, not real security** — a static site has no server, so the
+check runs in the browser and can be bypassed by reading the source. (The
+founder's actual data lives in the exported JSON file they share, not on the
+site.) For server-enforced protection, upgrade to a Netlify **Pro** plan and use
+built-in site password / SSO under *Site settings → Access control*. To change
+the gate password, replace the `PASSWORD_SHA256` constant in `gate.js` with the
+hash of your new password: `printf '%s' 'yourpass' | shasum -a 256`.
 
 ## Limitations vs the Flask edition
 - No central database — submissions live in the founder's browser; sharing is via
