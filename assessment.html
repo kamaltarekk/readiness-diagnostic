@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assessment — Startup Investor Readiness Mapping</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="bar" aria-hidden="true"></span>
+      <div>
+        <h1><a href="index.html" style="color:#fff;text-decoration:none">Startup Investor Readiness Mapping</a></h1>
+        <div class="sub">Investor Readiness Diagnostics</div>
+      </div>
+    </div>
+    <nav><a href="assessment.html">New assessment</a><a href="investor.html">Investor review</a></nav>
+  </header>
+
+  <div class="scorebar" id="scorebar" aria-live="polite"></div>
+
+  <main class="wrap">
+    <h2 style="color:var(--navy)">Startup Investor Readiness Mapping</h2>
+
+    <form id="assessment-form" novalidate>
+      <section class="card" id="profile-card">
+        <div class="pillar-head"><h3>Startup Profile <span class="muted" style="font-weight:400">(not scored)</span></h3></div>
+        <div id="profile-fields"></div>
+      </section>
+
+      <div class="card" id="legend"></div>
+
+      <div id="pillars"></div>
+
+      <div class="card center">
+        <div id="submit-warning" class="banner err" style="display:none"></div>
+        <button type="submit" class="btn btn-primary" id="submit-btn">Submit &amp; score my readiness</button>
+        <p class="help-inline" id="submit-hint">All fields and all evidence uploads must be complete to submit.</p>
+      </div>
+    </form>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/scoring.js"></script>
+  <script src="assets/js/storage.js"></script>
+  <script src="assets/js/assessment.js"></script>
+</body>
+</html>
