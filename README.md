@@ -71,18 +71,23 @@ jsPDF and jspdf-autotable load from cdnjs (needed only when generating a PDF).
 ## Rewrite Room (`rewrite-room.html`)
 
 A separate tool: paste a short-form marketing/video script and get an annotated,
-technique-by-technique rewrite from Claude. Unlike the rest of the site, this page is
-**not** purely client-side — it calls Claude, and a browser can't hold an API key or
-reach `api.anthropic.com` directly (CORS + auth). So the call is routed through one
-**Netlify Function**:
+technique-by-technique rewrite from Claude. It calls Claude, and a browser can't hold
+an API key or reach `api.anthropic.com` directly (CORS + auth), so the page detects its
+environment and uses one of two paths automatically:
 
-```
-rewrite-room.html  ──POST {script, context}──▶  netlify/functions/rewrite.js  ──▶  api.anthropic.com
-```
+- **Inside the Claude artifact sandbox** (preview / shared artifact) — Claude is
+  reachable through the built-in `window.claude.complete()` call. No key or deployment
+  needed; it just works in the preview.
+- **Served from the deployed Netlify site** — there's no `window.claude`, so the call
+  is routed through one **Netlify Function**:
 
-`netlify/functions/rewrite.js` holds the API key, builds the prompt server-side (so the
-key can't be used as an open generation proxy), calls Claude, and returns the response.
-The key never reaches the browser.
+  ```
+  rewrite-room.html  ──POST {script, context}──▶  netlify/functions/rewrite.js  ──▶  api.anthropic.com
+  ```
+
+  `netlify/functions/rewrite.js` holds the API key, builds the prompt server-side (so
+  the key can't be used as an open generation proxy), calls Claude, and returns the
+  response. The key never reaches the browser.
 
 **Required setup — set the API key in Netlify:**
 

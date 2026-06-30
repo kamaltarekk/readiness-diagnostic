@@ -392,14 +392,31 @@
 </div>
 
 <script>
-// Endpoint: a same-origin Netlify Function that holds the API key server-side and
-// proxies to api.anthropic.com. The browser never sees the key, and there's no CORS
-// problem because this is same-origin.
+// This page works in two environments:
+//   1. Inside the Claude artifact sandbox (preview / shared artifact) — Claude is
+//      reachable only through the built-in window.claude.complete() call.
+//   2. Served from the deployed Netlify site — there's no window.claude, so the call
+//      goes through a same-origin Netlify Function that holds the API key server-side
+//      and proxies to api.anthropic.com (no key in the browser, no CORS issue).
+// callClaude() picks the right path automatically.
 const REWRITE_ENDPOINT = "/.netlify/functions/rewrite";
+const HAS_ARTIFACT_CLAUDE = typeof window !== 'undefined' && window.claude && typeof window.claude.complete === 'function';
 
 document.getElementById('test-conn-btn').addEventListener('click', async () => {
   const out = document.getElementById('test-conn-output');
   out.style.display = 'block';
+
+  if (HAS_ARTIFACT_CLAUDE) {
+    out.textContent = 'Calling Claude via the artifact runtime …';
+    try {
+      const text = await window.claude.complete('Say hello in exactly five words.');
+      out.textContent = `Artifact runtime: OK.\n\nResponse:\n${text}`;
+    } catch (e) {
+      out.textContent = `window.claude.complete() threw:\n${e.name}: ${e.message}`;
+    }
+    return;
+  }
+
   out.textContent = 'Calling the server function …';
   try {
     const r = await fetch(REWRITE_ENDPOINT, {
@@ -478,10 +495,92 @@ copyBtn.addEventListener('click', async () => {
 retryBtn.addEventListener('click', runEdit);
 runBtn.addEventListener('click', runEdit);
 
-// Calls the Netlify Function, which builds the prompt and talks to Claude server-side.
-// The function returns the Anthropic response verbatim, so the parsing below is the
-// same as a direct API call would need.
-async function callClaude(script, context) {
+// The six-technique instructions. Used directly for the artifact path (where the
+// page builds the whole prompt); the Netlify function holds its own identical copy
+// for the deployed path. Keep the two in sync if you edit one.
+function buildSystemPrompt() {
+  return `You are a script editor applying a six-technique storytelling framework to short-form marketing and video scripts. Rewrite the user's script applying these techniques wherever they are weak or missing, while preserving the original voice, facts, claims, and intent. Never invent new facts, statistics, names, or claims that are not in the original.
+
+The six techniques:
+1. dance — Structure beats using "but" and "therefore" causal logic instead of "and then" listing, so each beat opens or closes a small conflict and the viewer stays hooked.
+2. rhythm — Vary sentence length (short, medium, long) instead of a string of uniform-length sentences, to create a natural reading cadence instead of monotony.
+3. tone — Write as if speaking to one specific close friend: plain, conversational, no corporate or salesy phrasing, no jargon unless the audience uses it.
+4. direction — Make sure the closing line is the single most memorable, shareable takeaway, and that earlier lines visibly build toward it rather than trailing off.
+5. story_lens — Sharpen the script's unique angle on its topic so it doesn't read like the generic, most obvious take. Only do this using information already in the script or context — do not invent new angles requiring facts not given.
+6. hook — Make the opening line concrete and plainly state the payoff (never vague teaser language like "wait till you see this"), and if relevant to video, suggest one concrete visual to pair with the opening line.
+
+Keep the rewrite in the same language as the input script (if it's Arabic, write in Arabic; if English, write in English; if mixed, mirror the mix). Match the original length roughly — don't pad or balloon it.
+
+Return ONLY raw JSON — no markdown code fences, no backticks, nothing before the opening brace, nothing after the closing brace. Every string value must be valid JSON (properly escape quotes, newlines, and backslashes inside strings). Use exactly this shape:
+{
+  "full_rewrite": "the complete rewritten script as one string",
+  "edits": [
+    { "technique": "dance", "before": "short snippet drawn from the original script", "after": "the rewritten replacement", "why": "one short sentence, under 15 words" }
+  ]
+}
+Include at most one edit per technique, and at most 4 edits total — pick the 4 most impactful changes only. Omit a technique entirely from "edits" if the original was already strong there. Keep "before" and "after" snippets under 25 words each. Space is limited: if you're running low, prioritize outputting complete, valid JSON over including more edits — a finished response with 2 edits beats a cut-off response with 6. Never let "full_rewrite" get cut off mid-sentence.`;
+}
+
+function buildUserMessage(script, context) {
+  let msg = `SCRIPT:\n${script}`;
+  if (context && context.trim()) {
+    msg += `\n\nCONTEXT: ${context.trim()}`;
+  }
+  return msg;
+}
+
+// Turn the model's raw text output into the { full_rewrite, edits } object,
+// tolerating stray markdown fences and a truncated edits array. Shared by both paths.
+function parseModelText(raw) {
+  raw = (raw || '').trim();
+  let cleaned = raw.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();
+
+  // Trim anything before the first { or after the last } in case the model
+  // added stray text around the JSON despite instructions not to.
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (e) {
+    // Fallback: try to recover at least full_rewrite via regex, in case the
+    // edits array got truncated (common with longer non-Latin scripts).
+    const unescape = (s) => s.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    const match = cleaned.match(/"full_rewrite"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (match) {
+      parsed = { full_rewrite: unescape(match[1]), edits: [], _partial: true };
+    } else {
+      throw new Error(`Couldn't parse the model output as JSON. Raw text (first 400 chars): ${raw.slice(0, 400)}`);
+    }
+  }
+  if (!parsed.full_rewrite) {
+    throw new Error("Response was missing the rewritten script. Try again.");
+  }
+  return parsed;
+}
+
+// Artifact path: Claude is reachable only via window.claude.complete(prompt) -> string.
+async function completeViaArtifact(script, context) {
+  const prompt = `${buildSystemPrompt()}\n\n---\n\n${buildUserMessage(script, context)}`;
+  let text;
+  try {
+    text = await window.claude.complete(prompt);
+  } catch (e) {
+    throw new Error(`Claude call failed in the artifact runtime: ${e && e.message ? e.message : e}`);
+  }
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new Error('The artifact runtime returned an empty response.');
+  }
+  return parseModelText(text);
+}
+
+// Deployed path: the Netlify Function builds the prompt and talks to Claude server-side,
+// returning the Anthropic response verbatim.
+async function completeViaFunction(script, context) {
   let response;
   try {
     response = await fetch(REWRITE_ENDPOINT, {
@@ -527,35 +626,15 @@ async function callClaude(script, context) {
     throw new Error(`No text content in the response. Raw payload (first 400 chars): ${JSON.stringify(data).slice(0, 400)}`);
   }
 
-  const raw = textBlocks.join("\n").trim();
-  let cleaned = raw.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();
+  return parseModelText(textBlocks.join("\n"));
+}
 
-  // Trim anything before the first { or after the last } in case the model
-  // added stray text around the JSON despite instructions not to.
-  const firstBrace = cleaned.indexOf('{');
-  const lastBrace = cleaned.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+// Pick the right path for the environment we're running in.
+async function callClaude(script, context) {
+  if (HAS_ARTIFACT_CLAUDE) {
+    return completeViaArtifact(script, context);
   }
-
-  let parsed;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch (e) {
-    // Fallback: try to recover at least full_rewrite via regex, in case the
-    // edits array got truncated (common with longer non-Latin scripts).
-    const unescape = (s) => s.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-    const match = cleaned.match(/"full_rewrite"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-    if (match) {
-      parsed = { full_rewrite: unescape(match[1]), edits: [], _partial: true };
-    } else {
-      throw new Error(`Couldn't parse model output as JSON. Raw text (first 400 chars): ${raw.slice(0, 400)}`);
-    }
-  }
-  if (!parsed.full_rewrite) {
-    throw new Error("Response was missing the rewritten script. Try again.");
-  }
-  return parsed;
+  return completeViaFunction(script, context);
 }
 
 function escapeHtml(str) {
