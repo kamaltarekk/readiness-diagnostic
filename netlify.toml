@@ -3,6 +3,12 @@
   publish = "."
   command = ""
 
+# Serverless functions (the Rewrite Room proxies the Claude API through here so the
+# API key stays server-side). Requires ANTHROPIC_API_KEY in the site's env vars.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
 # Security + caching headers
 [[headers]]
   for = "/*"

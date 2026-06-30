@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rewrite Room — Six-Technique Script Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#14131B;
+    --panel:#1C1B26;
+    --panel-2:#221F2E;
+    --border:#322F40;
+    --border-soft:#28252F;
+    --text:#EDEAE3;
+    --text-muted:#9B97A8;
+    --text-faint:#6E6A7C;
+    --accent:#E8C547;
+    --accent-ink:#1A1606;
+    --dance:#E8714A;
+    --rhythm:#5FB8B0;
+    --tone:#C9A6E0;
+    --direction:#E8C547;
+    --lens:#7EA8E0;
+    --hook:#E0567C;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #1d1b29 0%, transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',ui-sans-serif,system-ui,-apple-system,sans-serif;
+    line-height:1.5;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    max-width:760px;
+    margin:0 auto;
+    padding:36px 20px 80px;
+  }
+  @media (max-width:600px){
+    .wrap{padding:24px 14px 60px;}
+  }
+
+  /* ---------- Header ---------- */
+  .eyebrow{
+    font-size:11px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--text-faint);
+    font-weight:600;
+    margin-bottom:10px;
+  }
+  h1{
+    font-family:'Bebas Neue',ui-sans-serif,sans-serif;
+    font-size:clamp(42px,9vw,64px);
+    letter-spacing:.01em;
+    line-height:0.95;
+    margin:0 0 14px;
+    color:var(--text);
+  }
+  h1 span{color:var(--accent);}
+  .sub{
+    color:var(--text-muted);
+    font-size:15.5px;
+    max-width:54ch;
+    margin:0 0 28px;
+  }
+
+  /* ---------- Legend ---------- */
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:30px;
+  }
+  .chip{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    color:var(--text-muted);
+    font-size:12.5px;
+    font-weight:500;
+    padding:7px 12px 7px 9px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:transform .12s ease, border-color .12s ease, color .12s ease;
+    user-select:none;
+  }
+  .chip:hover{transform:translateY(-1px);}
+  .chip .dot{width:8px;height:8px;border-radius:50%;flex:none;}
+  .chip.active{
+    color:var(--text);
+    border-color:var(--chip-color, var(--accent));
+    background:color-mix(in srgb, var(--chip-color, var(--accent)) 14%, var(--panel));
+  }
+
+  /* ---------- Panels ---------- */
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px;
+    margin-bottom:16px;
+  }
+  label.field-label{
+    display:block;
+    font-size:11.5px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--text-faint);
+    font-weight:600;
+    margin-bottom:10px;
+  }
+  textarea, input[type=text]{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--border-soft);
+    border-radius:8px;
+    color:var(--text);
+    font-family:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+    font-size:14.5px;
+    line-height:1.65;
+    padding:14px;
+    resize:vertical;
+    unicode-bidi:plaintext;
+    text-align:start;
+  }
+  textarea{min-height:200px;}
+  textarea:focus, input[type=text]:focus{
+    outline:none;
+    border-color:var(--accent);
+  }
+  textarea::placeholder, input::placeholder{color:var(--text-faint);}
+
+  input[type=text].context-input{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    padding:11px 13px;
+  }
+  .context-wrap{margin-top:14px;}
+
+  .run-row{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-top:16px;
+  }
+  button.primary{
+    background:var(--accent);
+    color:var(--accent-ink);
+    border:none;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:14.5px;
+    padding:13px 22px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:filter .12s ease, transform .12s ease;
+    letter-spacing:.01em;
+  }
+  button.primary:hover:not(:disabled){filter:brightness(1.07);}
+  button.primary:active:not(:disabled){transform:scale(.98);}
+  button.primary:disabled{opacity:.55;cursor:default;}
+  .hint{font-size:12.5px;color:var(--text-faint);}
+
+  .spinner{
+    width:14px;height:14px;
+    border-radius:50%;
+    border:2px solid rgba(26,22,6,.35);
+    border-top-color:var(--accent-ink);
+    display:inline-block;
+    animation:spin .7s linear infinite;
+    vertical-align:-2px;
+    margin-right:8px;
+  }
+  @media (prefers-reduced-motion:reduce){ .spinner{animation:none;} }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* ---------- Error ---------- */
+  .error-banner{
+    background:#2A1A1A;
+    border:1px solid #5A2E2E;
+    color:#F2C8C8;
+    padding:13px 15px;
+    border-radius:8px;
+    font-size:13px;
+    margin-top:14px;
+    display:none;
+  }
+  .error-banner.show{display:block;}
+  .error-banner #error-msg{
+    font-family:'IBM Plex Mono',ui-monospace,monospace;
+    white-space:pre-wrap;
+    word-break:break-word;
+    max-height:220px;
+    overflow-y:auto;
+    line-height:1.5;
+  }
+  .error-banner button{
+    background:none;border:1px solid #7A4040;color:#F2C8C8;
+    padding:6px 12px;border-radius:6px;font-size:12.5px;cursor:pointer;
+    margin-top:8px;
+  }
+
+  /* ---------- Results ---------- */
+  .results{display:none;margin-top:34px;}
+  .results.show{display:block;animation:fadeIn .3s ease;}
+  @media (prefers-reduced-motion:reduce){ .results.show{animation:none;} }
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .tabs{
+    display:flex;
+    gap:4px;
+    margin-bottom:16px;
+    border-bottom:1px solid var(--border);
+  }
+  .tab{
+    background:none;border:none;color:var(--text-faint);
+    font-family:'Inter',sans-serif;font-weight:600;font-size:13.5px;
+    padding:10px 4px;margin-right:18px;cursor:pointer;
+    border-bottom:2px solid transparent;
+  }
+  .tab.active{color:var(--text);border-bottom-color:var(--accent);}
+
+  .tabpane{display:none;}
+  .tabpane.show{display:block;}
+
+  /* Edit cards */
+  .edit-card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-left:3px solid var(--card-color, var(--accent));
+    border-radius:8px;
+    padding:14px 16px;
+    margin-bottom:12px;
+    transition:opacity .15s ease;
+  }
+  .edit-card.dimmed{opacity:.25;}
+  .edit-tag{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--card-color,var(--accent));
+    margin-bottom:10px;
+  }
+  .edit-tag .dot{width:7px;height:7px;border-radius:50%;background:var(--card-color,var(--accent));}
+  .swap{margin-bottom:8px;}
+  .before, .after{
+    font-family:'IBM Plex Mono',ui-monospace,monospace;
+    font-size:13.5px;
+    line-height:1.55;
+    padding:8px 10px;
+    border-radius:6px;
+    unicode-bidi:plaintext;
+    text-align:start;
+    margin-bottom:6px;
+  }
+  .before{
+    color:var(--text-faint);
+    text-decoration:line-through;
+    background:rgba(255,255,255,.02);
+  }
+  .after{
+    color:var(--text);
+    background:color-mix(in srgb, var(--card-color, var(--accent)) 13%, var(--panel-2));
+  }
+  .why{
+    font-size:12.5px;
+    color:var(--text-muted);
+    font-style:italic;
+    margin-top:8px;
+  }
+
+  /* Clean rewrite */
+  .rewrite-box{
+    background:var(--panel-2);
+    border:1px solid var(--border-soft);
+    border-radius:8px;
+    padding:18px;
+    font-family:'IBM Plex Mono',ui-monospace,monospace;
+    font-size:14.5px;
+    line-height:1.7;
+    white-space:pre-wrap;
+    unicode-bidi:plaintext;
+    text-align:start;
+  }
+  .copy-row{display:flex;justify-content:flex-end;margin-bottom:10px;}
+  button.ghost{
+    background:none;border:1px solid var(--border);color:var(--text-muted);
+    font-family:'Inter',sans-serif;font-size:12.5px;font-weight:600;
+    padding:7px 13px;border-radius:7px;cursor:pointer;
+  }
+  button.ghost:hover{border-color:var(--text-muted);color:var(--text);}
+
+  details.original{margin-top:30px;}
+  details.original summary{
+    cursor:pointer;font-size:12.5px;color:var(--text-faint);
+    letter-spacing:.08em;text-transform:uppercase;font-weight:600;
+    padding:6px 0;
+  }
+  details.original .rewrite-box{margin-top:10px;color:var(--text-muted);}
+
+  footer{
+    margin-top:50px;
+    font-size:12px;
+    color:var(--text-faint);
+    text-align:center;
+  }
+  .backlink{
+    display:inline-block;
+    margin-bottom:22px;
+    font-size:12.5px;
+    color:var(--text-faint);
+    text-decoration:none;
+    letter-spacing:.04em;
+  }
+  .backlink:hover{color:var(--text-muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="backlink" href="index.html">← Back to home</a>
+
+  <div class="eyebrow">Storytelling Framework · 6 Techniques</div>
+  <h1>Rewrite<br><span>Room.</span></h1>
+  <p class="sub">Paste a script below. I'll mark up where it loses tension, rhythm, tone, direction, angle, or grip — then hand you a rewritten version that fixes it, technique by technique.</p>
+
+  <div class="legend" id="legend">
+    <div class="chip" data-t="dance" style="--chip-color:var(--dance)"><span class="dot" style="background:var(--dance)"></span>Dance</div>
+    <div class="chip" data-t="rhythm" style="--chip-color:var(--rhythm)"><span class="dot" style="background:var(--rhythm)"></span>Rhythm</div>
+    <div class="chip" data-t="tone" style="--chip-color:var(--tone)"><span class="dot" style="background:var(--tone)"></span>Tone</div>
+    <div class="chip" data-t="direction" style="--chip-color:var(--direction)"><span class="dot" style="background:var(--direction)"></span>Direction</div>
+    <div class="chip" data-t="story_lens" style="--chip-color:var(--lens)"><span class="dot" style="background:var(--lens)"></span>Lens</div>
+    <div class="chip" data-t="hook" style="--chip-color:var(--hook)"><span class="dot" style="background:var(--hook)"></span>Hook</div>
+  </div>
+
+  <div class="panel">
+    <label class="field-label" for="script-input">Your script</label>
+    <textarea id="script-input" placeholder="Paste your video script, post, or ad here — anything with a beginning, middle, and end."></textarea>
+
+    <div class="context-wrap">
+      <label class="field-label" for="context-input">Context — optional</label>
+      <input type="text" id="context-input" class="context-input" placeholder="e.g. 60-second Reel for a skincare brand, audience is new moms">
+    </div>
+
+    <div class="run-row">
+      <button class="primary" id="run-btn">Run the edit</button>
+      <span class="hint" id="run-hint">Works in Arabic or English — output matches your input.</span>
+    </div>
+
+    <div class="error-banner" id="error-banner">
+      <div id="error-msg"></div>
+      <button id="retry-btn">Try again</button>
+    </div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="tabs">
+      <button class="tab active" data-tab="breakdown">Annotated breakdown</button>
+      <button class="tab" data-tab="clean">Clean rewrite</button>
+    </div>
+
+    <div class="tabpane show" id="pane-breakdown"></div>
+
+    <div class="tabpane" id="pane-clean">
+      <div class="copy-row"><button class="ghost" id="copy-btn">Copy rewrite</button></div>
+      <div class="rewrite-box" id="clean-text"></div>
+    </div>
+
+    <details class="original">
+      <summary>Show original script</summary>
+      <div class="rewrite-box" id="original-text"></div>
+    </details>
+  </div>
+
+  <footer>Adapted from a six-technique short-form storytelling framework. AI-generated rewrites — review before publishing.</footer>
+
+  <details class="original" style="margin-top:18px;">
+    <summary>Debug: test the API connection</summary>
+    <p style="font-size:12.5px;color:var(--text-muted);margin:10px 0;">This bypasses the rewrite logic — it sends the simplest possible request through the server function. If this fails, the problem is the server/key setup, not the rewrite logic.</p>
+    <button class="ghost" id="test-conn-btn">Run minimal test call</button>
+    <div class="rewrite-box" id="test-conn-output" style="margin-top:10px;display:none;font-size:12.5px;"></div>
+  </details>
+</div>
+
+<script>
+// Endpoint: a same-origin Netlify Function that holds the API key server-side and
+// proxies to api.anthropic.com. The browser never sees the key, and there's no CORS
+// problem because this is same-origin.
+const REWRITE_ENDPOINT = "/.netlify/functions/rewrite";
+
+document.getElementById('test-conn-btn').addEventListener('click', async () => {
+  const out = document.getElementById('test-conn-output');
+  out.style.display = 'block';
+  out.textContent = 'Calling the server function …';
+  try {
+    const r = await fetch(REWRITE_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ diagnostic: true })
+    });
+    let bodyText;
+    try {
+      bodyText = await r.text();
+    } catch (readErr) {
+      out.textContent = `Got an HTTP status (${r.status}) but reading the body threw:\n${readErr.name}: ${readErr.message}`;
+      return;
+    }
+    out.textContent = `HTTP status: ${r.status} ${r.statusText}\n\nRaw body:\n${bodyText}`;
+  } catch (e) {
+    out.textContent = `fetch() itself threw before any response:\n${e.name}: ${e.message}\n\n(stack: ${e.stack || 'n/a'})`;
+  }
+});
+</script>
+
+<script>
+const TECHNIQUE_META = {
+  dance:       { label: 'The Dance',    color: 'var(--dance)' },
+  rhythm:      { label: 'Rhythm',       color: 'var(--rhythm)' },
+  tone:        { label: 'Tone',         color: 'var(--tone)' },
+  direction:   { label: 'Direction',    color: 'var(--direction)' },
+  story_lens:  { label: 'Story Lens',   color: 'var(--lens)' },
+  hook:        { label: 'The Hook',     color: 'var(--hook)' }
+};
+
+let activeFilters = new Set();
+let lastResult = null;
+
+const scriptInput = document.getElementById('script-input');
+const contextInput = document.getElementById('context-input');
+const runBtn = document.getElementById('run-btn');
+const runHint = document.getElementById('run-hint');
+const errorBanner = document.getElementById('error-banner');
+const errorMsg = document.getElementById('error-msg');
+const retryBtn = document.getElementById('retry-btn');
+const results = document.getElementById('results');
+const paneBreakdown = document.getElementById('pane-breakdown');
+const cleanText = document.getElementById('clean-text');
+const originalText = document.getElementById('original-text');
+const copyBtn = document.getElementById('copy-btn');
+
+document.getElementById('legend').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  const t = chip.dataset.t;
+  if (activeFilters.has(t)) { activeFilters.delete(t); chip.classList.remove('active'); }
+  else { activeFilters.add(t); chip.classList.add('active'); }
+  renderBreakdown();
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tabpane').forEach(p => p.classList.remove('show'));
+    tab.classList.add('active');
+    document.getElementById('pane-' + tab.dataset.tab).classList.add('show');
+  });
+});
+
+copyBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(lastResult?.full_rewrite || '');
+    copyBtn.textContent = 'Copied';
+    setTimeout(() => copyBtn.textContent = 'Copy rewrite', 1400);
+  } catch (e) {
+    copyBtn.textContent = 'Select & copy manually';
+  }
+});
+
+retryBtn.addEventListener('click', runEdit);
+runBtn.addEventListener('click', runEdit);
+
+// Calls the Netlify Function, which builds the prompt and talks to Claude server-side.
+// The function returns the Anthropic response verbatim, so the parsing below is the
+// same as a direct API call would need.
+async function callClaude(script, context) {
+  let response;
+  try {
+    response = await fetch(REWRITE_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ script, context })
+    });
+  } catch (networkErr) {
+    throw new Error(`Network error reaching the server: ${networkErr && networkErr.message ? networkErr.message : networkErr}`);
+  }
+
+  let rawText;
+  try {
+    rawText = await response.text();
+  } catch (readErr) {
+    throw new Error(`Couldn't read the server response body (HTTP ${response.status}).`);
+  }
+
+  if (!response.ok) {
+    // The function returns structured { error: { message } } for its own errors,
+    // and passes Anthropic errors through verbatim. Surface the clearest message.
+    let serverMsg = rawText.slice(0, 400);
+    try {
+      const parsedErr = JSON.parse(rawText);
+      if (parsedErr && parsedErr.error && parsedErr.error.message) serverMsg = parsedErr.error.message;
+    } catch (_) { /* keep raw text */ }
+    throw new Error(`Server returned HTTP ${response.status}: ${serverMsg}`);
+  }
+
+  let data;
+  try {
+    data = JSON.parse(rawText);
+  } catch (parseErr) {
+    throw new Error(`Response wasn't valid JSON (HTTP ${response.status}). First 300 chars: ${rawText.slice(0, 300)}`);
+  }
+
+  if (data && data.type === 'error') {
+    throw new Error(`API error: ${(data.error && data.error.message) || JSON.stringify(data.error) || 'unknown'}`);
+  }
+
+  const textBlocks = (data.content || []).filter(b => b.type === "text").map(b => b.text);
+  if (textBlocks.length === 0) {
+    throw new Error(`No text content in the response. Raw payload (first 400 chars): ${JSON.stringify(data).slice(0, 400)}`);
+  }
+
+  const raw = textBlocks.join("\n").trim();
+  let cleaned = raw.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();
+
+  // Trim anything before the first { or after the last } in case the model
+  // added stray text around the JSON despite instructions not to.
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (e) {
+    // Fallback: try to recover at least full_rewrite via regex, in case the
+    // edits array got truncated (common with longer non-Latin scripts).
+    const unescape = (s) => s.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    const match = cleaned.match(/"full_rewrite"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (match) {
+      parsed = { full_rewrite: unescape(match[1]), edits: [], _partial: true };
+    } else {
+      throw new Error(`Couldn't parse model output as JSON. Raw text (first 400 chars): ${raw.slice(0, 400)}`);
+    }
+  }
+  if (!parsed.full_rewrite) {
+    throw new Error("Response was missing the rewritten script. Try again.");
+  }
+  return parsed;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderBreakdown() {
+  if (!lastResult) return;
+  const edits = lastResult.edits || [];
+  if (edits.length === 0) {
+    paneBreakdown.innerHTML = `<p style="color:var(--text-muted);font-size:14px;">No technique-level edits were needed — the script was already solid across the board. Check the clean rewrite tab for any light polish.</p>`;
+    return;
+  }
+  paneBreakdown.innerHTML = edits.map(edit => {
+    const meta = TECHNIQUE_META[edit.technique] || { label: edit.technique, color: 'var(--accent)' };
+    const dimmed = (activeFilters.size > 0 && !activeFilters.has(edit.technique)) ? 'dimmed' : '';
+    return `
+      <div class="edit-card ${dimmed}" style="--card-color:${meta.color}">
+        <div class="edit-tag"><span class="dot"></span>${escapeHtml(meta.label)}</div>
+        <div class="swap">
+          <div class="before">${escapeHtml(edit.before || '')}</div>
+          <div class="after">${escapeHtml(edit.after || '')}</div>
+        </div>
+        <div class="why">${escapeHtml(edit.why || '')}</div>
+      </div>`;
+  }).join('');
+}
+
+async function runEdit() {
+  const script = scriptInput.value.trim();
+  if (!script) {
+    scriptInput.focus();
+    return;
+  }
+  errorBanner.classList.remove('show');
+  runBtn.disabled = true;
+  runBtn.innerHTML = `<span class="spinner"></span>Rewriting…`;
+  runHint.textContent = 'This usually takes 10–20 seconds.';
+
+  try {
+    const parsed = await callClaude(script, contextInput.value);
+    lastResult = parsed;
+    originalText.textContent = script;
+    cleanText.textContent = parsed.full_rewrite;
+    activeFilters.clear();
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    renderBreakdown();
+    if (parsed._partial) {
+      paneBreakdown.innerHTML = `<p style="color:var(--text-muted);font-size:13.5px;">The technique-by-technique breakdown got cut off this round, but the full rewrite came through fine — check the "Clean rewrite" tab. Run it again for the annotated version.</p>`;
+      document.querySelector('.tab[data-tab="clean"]').click();
+    }
+    results.classList.add('show');
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    errorMsg.textContent = err.message || 'Something went wrong.';
+    errorBanner.classList.add('show');
+  } finally {
+    runBtn.disabled = false;
+    runBtn.textContent = 'Run the edit';
+    runHint.textContent = 'Works in Arabic or English — output matches your input.';
+  }
+}
+</script>
+</body>
+</html>

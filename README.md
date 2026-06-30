@@ -68,6 +68,35 @@ jsPDF and jspdf-autotable load from cdnjs (needed only when generating a PDF).
 
 ---
 
+## Rewrite Room (`rewrite-room.html`)
+
+A separate tool: paste a short-form marketing/video script and get an annotated,
+technique-by-technique rewrite from Claude. Unlike the rest of the site, this page is
+**not** purely client-side — it calls Claude, and a browser can't hold an API key or
+reach `api.anthropic.com` directly (CORS + auth). So the call is routed through one
+**Netlify Function**:
+
+```
+rewrite-room.html  ──POST {script, context}──▶  netlify/functions/rewrite.js  ──▶  api.anthropic.com
+```
+
+`netlify/functions/rewrite.js` holds the API key, builds the prompt server-side (so the
+key can't be used as an open generation proxy), calls Claude, and returns the response.
+The key never reaches the browser.
+
+**Required setup — set the API key in Netlify:**
+
+> Netlify → Site settings → Environment variables → add `ANTHROPIC_API_KEY` = your key.
+
+Without it, the page shows a clear "Server is missing ANTHROPIC_API_KEY" error. The
+model is `claude-sonnet-4-6` (swap the `MODEL` constant in the function for
+`claude-opus-4-8` if you want higher-quality rewrites at higher cost).
+
+For local development, run `netlify dev` (Netlify CLI) so the function is served
+alongside the static files; the page is at `/rewrite-room.html`.
+
+---
+
 ## Run locally
 
 It's pure static — open `index.html`, or serve the folder:
